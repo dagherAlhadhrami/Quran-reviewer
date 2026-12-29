@@ -42,6 +42,7 @@ class MushafIndexTest {
     @Test
     fun `page surah names match the surah files`() {
         index.pages.forEach { p ->
+            (p.startSurah..p.endSurah).forEach { assertEquals(surahs[it - 1].surah, index.surahName(it)) }
             assertEquals((p.startSurah..p.endSurah).map { surahs[it - 1].surah }, p.surahs)
         }
     }

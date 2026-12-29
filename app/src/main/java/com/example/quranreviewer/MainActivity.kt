@@ -16,6 +16,7 @@ import com.example.quranreviewer.ui.screens.BackupScreen
 import com.example.quranreviewer.ui.screens.HomeScreen
 import com.example.quranreviewer.ui.screens.MemorizeScreen
 import com.example.quranreviewer.ui.screens.ReviewScreen
+import com.example.quranreviewer.ui.screens.SurahListScreen
 import com.example.quranreviewer.ui.theme.QuranReviewerTheme
 
 class MainActivity : ComponentActivity() {
@@ -69,6 +70,7 @@ fun QuranReviewerApp() {
         )
         is Screen.Memorize -> MemorizeScreen(viewModel)
         is Screen.Backup -> BackupScreen(viewModel)
+        is Screen.SurahList -> SurahListScreen(viewModel)
         is Screen.Review -> ReviewScreen(viewModel, s.pageId)
     }
 }

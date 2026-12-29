@@ -13,7 +13,9 @@ import com.example.quranreviewer.data.MushafIndex
 import com.example.quranreviewer.data.MushafPage
 import com.example.quranreviewer.data.QuranRepository
 import com.example.quranreviewer.data.Rating
+import com.example.quranreviewer.data.ReviewScheduler
 import com.example.quranreviewer.data.SectionStorage
+import com.example.quranreviewer.data.SurahGroup
 import com.example.quranreviewer.data.range
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,8 +30,12 @@ sealed class Screen {
     object SetMemorizeTarget : Screen()
     object Memorize : Screen()
     object Backup : Screen()
+    object SurahList : Screen()
     data class Review(val pageId: String) : Screen()
 }
+
+/** A run through every saved page of one surah, whether due or not. */
+data class SurahSession(val pageIds: List<String>, val position: Int = 0)
 
 sealed class BackupUiState {
     object Idle : BackupUiState()
@@ -68,6 +74,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _memorizeAyahs = MutableStateFlow<List<AyahWithSurah>>(emptyList())
     val memorizeAyahs: StateFlow<List<AyahWithSurah>> = _memorizeAyahs.asStateFlow()
 
+    /** Null during the normal review, which follows due dates. */
+    private val _surahSession = MutableStateFlow<SurahSession?>(null)
+    val surahSession: StateFlow<SurahSession?> = _surahSession.asStateFlow()
+
     private val _backupState = MutableStateFlow<BackupUiState>(BackupUiState.Idle)
     val backupState: StateFlow<BackupUiState> = _backupState.asStateFlow()
 
@@ -95,6 +105,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // --- Review ---
 
     fun startReview(page: MemorizedPage) {
+        _surahSession.value = null
+        openPage(page)
+    }
+
+    fun startSurahReview(group: SurahGroup) {
+        val first = group.pages.firstOrNull() ?: return
+        _surahSession.value = SurahSession(group.pages.map { it.id })
+        openPage(first)
+    }
+
+    /** Moves to the next page of the surah without rating the current one. */
+    fun skipInSurah() {
+        if (_isLoadingAyahs.value) return
+        _surahSession.value?.let { openNextInSurah(it) }
+    }
+
+    private fun openNextInSurah(session: SurahSession) {
+        val position = session.position + 1
+        val next = session.pageIds.getOrNull(position)?.let { currentPage(it) }
+        if (next == null) {
+            _surahSession.value = null
+            _screen.value = Screen.Home
+        } else {
+            _surahSession.value = session.copy(position = position)
+            openPage(next)
+        }
+    }
+
+    private fun openPage(page: MemorizedPage) {
         _isLoadingAyahs.value = true
         viewModelScope.launch {
             val ayahs = withContext(Dispatchers.IO) { repository.getAyahsForPage(page) }
@@ -109,13 +148,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun rateAndContinue(pageId: String, rating: Rating) {
+        // The rated page stays on screen while the next one loads; ignore a second tap.
+        if (_isLoadingAyahs.value) return
         val pages = _pages.value.toMutableList()
         val index = pages.indexOfFirst { it.id == pageId }
         if (index == -1) return
 
-        pages[index] = applyRating(pages[index], rating)
+        pages[index] = ReviewScheduler.applyRating(pages[index], rating)
         _pages.value = pages
         storage.savePages(pages)
+
+        _surahSession.value?.let {
+            openNextInSurah(it)
+            return
+        }
 
         val nextDue = pages
             .filter { it.isDueToday && it.id != pageId }
@@ -299,44 +345,5 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun navigateTo(screen: Screen) {
         _screen.value = screen
-    }
-
-    // --- Spaced repetition ---
-
-    private fun applyRating(page: MemorizedPage, rating: Rating): MemorizedPage {
-        val now = System.currentTimeMillis()
-        val dayMs = 24L * 60 * 60 * 1000
-
-        return when (rating) {
-            Rating.WEAK -> page.copy(
-                intervalDays = 1,
-                easeFactor = maxOf(1.3f, page.easeFactor - 0.2f),
-                nextReviewDate = now + dayMs,
-                reviewCount = page.reviewCount + 1
-            )
-            Rating.MEDIUM -> {
-                val newInterval = when (page.reviewCount) {
-                    0 -> 1; 1 -> 3
-                    else -> maxOf(1, (page.intervalDays * 1.5f).toInt())
-                }
-                page.copy(
-                    intervalDays = newInterval,
-                    nextReviewDate = now + newInterval * dayMs,
-                    reviewCount = page.reviewCount + 1
-                )
-            }
-            Rating.STRONG -> {
-                val newInterval = when (page.reviewCount) {
-                    0 -> 3; 1 -> 7
-                    else -> maxOf(1, (page.intervalDays * page.easeFactor).toInt())
-                }
-                page.copy(
-                    intervalDays = newInterval,
-                    easeFactor = minOf(2.5f, page.easeFactor + 0.1f),
-                    nextReviewDate = now + newInterval * dayMs,
-                    reviewCount = page.reviewCount + 1
-                )
-            }
-        }
     }
 }

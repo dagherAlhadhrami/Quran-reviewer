@@ -52,6 +52,12 @@ class MushafIndex(val pages: List<MushafPage>) {
 
     private val numberByRange: Map<AyahRange, Int> = pages.associate { it.range to it.number }
 
+    private val surahNames: Map<Int, String> = pages
+        .flatMap { page -> page.surahs.mapIndexed { i, name -> page.startSurah + i to name } }
+        .toMap()
+
+    fun surahName(number: Int): String = surahNames[number] ?: number.toString()
+
     /** The mushaf page covering exactly [range], or null if the range is not one whole page. */
     fun pageNumberOf(range: AyahRange): Int? = numberByRange[range]
 

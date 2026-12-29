@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
@@ -25,6 +26,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -33,6 +35,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,6 +60,10 @@ fun ReviewScreen(viewModel: MainViewModel, pageId: String) {
     val mushafIndex by viewModel.mushafIndex.collectAsState()
     val page = viewModel.currentPage(pageId)
 
+    val session by viewModel.surahSession.collectAsState()
+    // Keyed by page so that each page opens at its first ayah.
+    val listState = rememberSaveable(pageId, saver = LazyListState.Saver) { LazyListState() }
+
     var selectedAyah by remember { mutableStateOf<AyahWithSurah?>(null) }
 
     Scaffold(
@@ -72,6 +79,15 @@ fun ReviewScreen(viewModel: MainViewModel, pageId: String) {
                 navigationIcon = {
                     IconButton(onClick = { viewModel.navigateTo(Screen.Home) }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "رجوع")
+                    }
+                },
+                actions = {
+                    session?.let {
+                        Text(
+                            text = "${it.position + 1} / ${it.pageIds.size}",
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                        TextButton(onClick = { viewModel.skipInSurah() }) { Text("تخطي") }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -90,6 +106,7 @@ fun ReviewScreen(viewModel: MainViewModel, pageId: String) {
             }
         } else {
             LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize().padding(padding),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(
                     start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp

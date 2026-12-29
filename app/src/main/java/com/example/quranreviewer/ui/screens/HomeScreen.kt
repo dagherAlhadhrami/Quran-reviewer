@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -30,16 +31,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.quranreviewer.data.MemorizedPage
@@ -52,6 +58,7 @@ fun HomeScreen(viewModel: MainViewModel) {
     val pages by viewModel.pages.collectAsState()
     val target by viewModel.memorizationTarget.collectAsState()
     val mushafIndex by viewModel.mushafIndex.collectAsState()
+    var pageToDelete by remember { mutableStateOf<MemorizedPage?>(null) }
     val duePages = pages.filter { it.isDueToday }
     val upcomingPages = pages.filter { !it.isDueToday }.sortedBy { it.nextReviewDate }
 
@@ -126,6 +133,16 @@ fun HomeScreen(viewModel: MainViewModel) {
                 }
             }
 
+            // --- Whole-surah review ---
+            if (pages.isNotEmpty()) {
+                item {
+                    OutlinedButton(
+                        onClick = { viewModel.navigateTo(Screen.SurahList) },
+                        modifier = Modifier.fillMaxWidth().height(48.dp)
+                    ) { Text("مراجعة سورة كاملة", fontWeight = FontWeight.Bold) }
+                }
+            }
+
             // --- Due pages ---
             if (duePages.isNotEmpty()) {
                 item { SectionHeader("مستحقة اليوم") }
@@ -135,7 +152,7 @@ fun HomeScreen(viewModel: MainViewModel) {
                         title = mushafIndex.titleOf(duePages[i]),
                         isDue = true,
                         onClick = { viewModel.startReview(duePages[i]) },
-                        onDelete = { viewModel.deletePage(duePages[i].id) }
+                        onDelete = { pageToDelete = duePages[i] }
                     )
                 }
             }
@@ -152,7 +169,7 @@ fun HomeScreen(viewModel: MainViewModel) {
                         title = mushafIndex.titleOf(upcomingPages[i]),
                         isDue = false,
                         onClick = { viewModel.startReview(upcomingPages[i]) },
-                        onDelete = { viewModel.deletePage(upcomingPages[i].id) }
+                        onDelete = { pageToDelete = upcomingPages[i] }
                     )
                 }
             }
@@ -182,6 +199,41 @@ fun HomeScreen(viewModel: MainViewModel) {
                 }
             }
         }
+    }
+
+    pageToDelete?.let { page ->
+        AlertDialog(
+            onDismissRequest = { pageToDelete = null },
+            title = {
+                Text(
+                    "حذف الصفحة؟",
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            text = {
+                Text(
+                    "سيتم حذف «${mushafIndex.titleOf(page)}» وسجل مراجعتها، ولا يمكن التراجع عن ذلك.",
+                    textAlign = TextAlign.End,
+                    style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Rtl),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.deletePage(page.id)
+                        pageToDelete = null
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error
+                    )
+                ) { Text("نعم، احذف") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pageToDelete = null }) { Text("إلغاء") }
+            }
+        )
     }
 }
 
