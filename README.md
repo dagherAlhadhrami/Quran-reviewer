@@ -58,3 +58,7 @@ The app is written in Kotlin with Jetpack Compose. Gson is the only library outs
 - **Tafsir:** المختصر في التفسير (Tafsir Center for Quranic Studies), تفسير الجلالين and تفسير السعدي. The entries for 11 surahs come from [Quran-Data-JSON](https://github.com/meibassam/Quran-Data-JSON).
 
 The Quran text and tafsir belong to their respective publishers. If you find a mistake in either, please open an issue with the surah and ayah number.
+
+## License
+
+The code is released under the [MIT License](LICENSE). The license does not cover the Quran text or the tafsir in `app/src/main/assets` and `app/src/androidTest/assets`, which belong to their respective publishers.
