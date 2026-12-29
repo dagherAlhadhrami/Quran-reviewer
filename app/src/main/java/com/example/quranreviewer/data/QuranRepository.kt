@@ -34,6 +34,14 @@ class QuranRepository(private val context: Context) {
         }
     }
 
+    fun loadMushafIndex(): MushafIndex = try {
+        MushafIndex.parse(
+            context.assets.open("mushaf_pages.json").bufferedReader().use { it.readText() }
+        )
+    } catch (e: Exception) {
+        MushafIndex.EMPTY
+    }
+
     fun getAyahsForPage(page: MemorizedPage): List<AyahWithSurah> {
         val result = mutableListOf<AyahWithSurah>()
         for (surahNum in page.startSurah..page.endSurah) {

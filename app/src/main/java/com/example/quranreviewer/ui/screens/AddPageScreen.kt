@@ -4,10 +4,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -29,14 +31,18 @@ import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,7 +51,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
+import com.example.quranreviewer.data.MushafPage
+import com.example.quranreviewer.data.range
 import com.example.quranreviewer.ui.MainViewModel
+import com.example.quranreviewer.ui.components.MushafPagePicker
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -53,10 +62,19 @@ fun AddPageScreen(
     viewModel: MainViewModel,
     title: String,
     saveLabel: String,
+    pageSaveLabel: String,
+    multiSelect: Boolean,
+    onSavePages: (List<MushafPage>) -> Unit,
     onSave: (startSurah: Int, startAyah: Int, endSurah: Int, endAyah: Int) -> Unit,
     onCancel: () -> Unit
 ) {
     val allSurahs by viewModel.availableSurahs.collectAsState()
+    val mushafIndex by viewModel.mushafIndex.collectAsState()
+    val memorizedPages by viewModel.pages.collectAsState()
+    val addedPages = remember(mushafIndex, memorizedPages) {
+        memorizedPages.mapNotNull { mushafIndex.pageNumberOf(it.range) }.toSet()
+    }
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
 
     var startSurah by remember { mutableStateOf<Pair<Int, String>?>(null) }
     var startAyahText by remember { mutableStateOf("") }
@@ -119,166 +137,191 @@ fun AddPageScreen(
             )
         }
     ) { padding ->
-        if (allSurahs.isEmpty()) {
-            Column(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                CircularProgressIndicator()
-                Spacer(Modifier.height(12.dp))
-                Text("جاري تحميل السور...", style = MaterialTheme.typography.bodyMedium)
-            }
-            return@Scaffold
-        }
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .consumeWindowInsets(padding)
+                .imePadding()
         ) {
-            Text(
-                text = "حدد نطاق الآيات",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center
-            )
-
-            // Start
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    horizontalAlignment = Alignment.End
-                ) {
-                    Text(
-                        "بداية الحفظ",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.fillMaxWidth(),
-                        textAlign = TextAlign.End
-                    )
-                    SurahDropdown(
-                        label = "السورة",
-                        selected = startSurah,
-                        allSurahs = allSurahs,
-                        onSelected = { onStartSurahSelected(it) }
-                    )
-                    OutlinedTextField(
-                        value = startAyahText,
-                        onValueChange = { startAyahText = it.filter { c -> c.isDigit() } },
-                        label = { Text("رقم الآية") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        suffix = {
-                            startSurah?.let {
-                                val count = viewModel.repository.getAyahCount(it.first)
-                                if (count > 0) Text("/ $count", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
+            TabRow(selectedTabIndex = selectedTab) {
+                listOf("بالصفحة", "بالآيات").forEachIndexed { i, label ->
+                    Tab(
+                        selected = selectedTab == i,
+                        onClick = { selectedTab = i },
+                        text = { Text(label, fontWeight = FontWeight.Bold) }
                     )
                 }
             }
 
-            // End
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    horizontalAlignment = Alignment.End
-                ) {
-                    Text(
-                        "نهاية الحفظ",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.fillMaxWidth(),
-                        textAlign = TextAlign.End
-                    )
-                    SurahDropdown(
-                        label = "السورة",
-                        selected = endSurah,
-                        allSurahs = allSurahs,
-                        onSelected = { onEndSurahSelected(it) }
-                    )
-                    OutlinedTextField(
-                        value = endAyahText,
-                        onValueChange = { endAyahText = it.filter { c -> c.isDigit() } },
-                        label = { Text("رقم الآية") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        suffix = {
-                            endSurah?.let {
-                                val count = viewModel.repository.getAyahCount(it.first)
-                                if (count > 0) Text("/ $count", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                    )
-                }
-            }
-
-            // Preview
-            if (startSurah != null && endSurah != null &&
-                startAyahText.isNotBlank() && endAyahText.isNotBlank()
-            ) {
-                val previewLabel = if (startSurah == endSurah) {
-                    "${startSurah!!.second} $startAyahText–$endAyahText"
-                } else {
-                    "${startSurah!!.second} ($startAyahText) → ${endSurah!!.second} ($endAyahText)"
-                }
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(12.dp),
-                        horizontalAlignment = Alignment.End
-                    ) {
-                        Text("معاينة", style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onTertiaryContainer)
-                        Text(
-                            text = previewLabel,
-                            style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Rtl),
-                            fontWeight = FontWeight.Medium,
-                            textAlign = TextAlign.End,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
-            }
-
-            if (errorMessage.isNotBlank()) {
-                Text(
-                    text = errorMessage,
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.End
+            if (selectedTab == 0) {
+                MushafPagePicker(
+                    index = mushafIndex,
+                    addedPages = addedPages,
+                    multiSelect = multiSelect,
+                    confirmLabel = pageSaveLabel,
+                    onConfirm = onSavePages,
+                    modifier = Modifier.fillMaxSize()
                 )
-            }
-
-            Spacer(Modifier.height(4.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f)) {
-                    Text("إلغاء")
+            } else if (allSurahs.isEmpty()) {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    CircularProgressIndicator()
+                    Spacer(Modifier.height(12.dp))
+                    Text("جاري تحميل السور...", style = MaterialTheme.typography.bodyMedium)
                 }
-                Button(
-                    onClick = {
-                        if (validate()) {
-                            onSave(
-                                startSurah!!.first, startAyahText.toInt(),
-                                endSurah!!.first, endAyahText.toInt()
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                ) {
+                    Text(
+                        text = "حدد نطاق الآيات",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = TextAlign.Center
+                    )
+
+                    // Start
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalAlignment = Alignment.End
+                        ) {
+                            Text(
+                                "بداية الحفظ",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.fillMaxWidth(),
+                                textAlign = TextAlign.End
+                            )
+                            SurahDropdown(
+                                label = "السورة",
+                                selected = startSurah,
+                                allSurahs = allSurahs,
+                                onSelected = { onStartSurahSelected(it) }
+                            )
+                            OutlinedTextField(
+                                value = startAyahText,
+                                onValueChange = { startAyahText = it.filter { c -> c.isDigit() } },
+                                label = { Text("رقم الآية") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                                suffix = {
+                                    startSurah?.let {
+                                        val count = viewModel.repository.getAyahCount(it.first)
+                                        if (count > 0) Text("/ $count", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
                             )
                         }
-                    },
-                    modifier = Modifier.weight(1f)
-                ) { Text(saveLabel, fontWeight = FontWeight.Bold) }
+                    }
+
+                    // End
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalAlignment = Alignment.End
+                        ) {
+                            Text(
+                                "نهاية الحفظ",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.fillMaxWidth(),
+                                textAlign = TextAlign.End
+                            )
+                            SurahDropdown(
+                                label = "السورة",
+                                selected = endSurah,
+                                allSurahs = allSurahs,
+                                onSelected = { onEndSurahSelected(it) }
+                            )
+                            OutlinedTextField(
+                                value = endAyahText,
+                                onValueChange = { endAyahText = it.filter { c -> c.isDigit() } },
+                                label = { Text("رقم الآية") },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                                suffix = {
+                                    endSurah?.let {
+                                        val count = viewModel.repository.getAyahCount(it.first)
+                                        if (count > 0) Text("/ $count", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                            )
+                        }
+                    }
+
+                    // Preview
+                    if (startSurah != null && endSurah != null &&
+                        startAyahText.isNotBlank() && endAyahText.isNotBlank()
+                    ) {
+                        val previewLabel = if (startSurah == endSurah) {
+                            "${startSurah!!.second} $startAyahText–$endAyahText"
+                        } else {
+                            "${startSurah!!.second} ($startAyahText) → ${endSurah!!.second} ($endAyahText)"
+                        }
+                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                horizontalAlignment = Alignment.End
+                            ) {
+                                Text("معاينة", style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer)
+                                Text(
+                                    text = previewLabel,
+                                    style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Rtl),
+                                    fontWeight = FontWeight.Medium,
+                                    textAlign = TextAlign.End,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    }
+
+                    if (errorMessage.isNotBlank()) {
+                        Text(
+                            text = errorMessage,
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.fillMaxWidth(),
+                            textAlign = TextAlign.End
+                        )
+                    }
+
+                    Spacer(Modifier.height(4.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f)) {
+                            Text("إلغاء")
+                        }
+                        Button(
+                            onClick = {
+                                if (validate()) {
+                                    onSave(
+                                        startSurah!!.first, startAyahText.toInt(),
+                                        endSurah!!.first, endAyahText.toInt()
+                                    )
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        ) { Text(saveLabel, fontWeight = FontWeight.Bold) }
+                    }
+                }
             }
         }
     }

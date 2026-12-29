@@ -9,9 +9,12 @@ import com.example.quranreviewer.data.BackupManager
 import com.example.quranreviewer.data.ImportResult
 import com.example.quranreviewer.data.MemorizationTarget
 import com.example.quranreviewer.data.MemorizedPage
+import com.example.quranreviewer.data.MushafIndex
+import com.example.quranreviewer.data.MushafPage
 import com.example.quranreviewer.data.QuranRepository
 import com.example.quranreviewer.data.Rating
 import com.example.quranreviewer.data.SectionStorage
+import com.example.quranreviewer.data.range
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -56,6 +59,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _availableSurahs = MutableStateFlow<List<Pair<Int, String>>>(emptyList())
     val availableSurahs: StateFlow<List<Pair<Int, String>>> = _availableSurahs.asStateFlow()
 
+    private val _mushafIndex = MutableStateFlow(MushafIndex.EMPTY)
+    val mushafIndex: StateFlow<MushafIndex> = _mushafIndex.asStateFlow()
+
     private val _memorizationTarget = MutableStateFlow<MemorizationTarget?>(null)
     val memorizationTarget: StateFlow<MemorizationTarget?> = _memorizationTarget.asStateFlow()
 
@@ -77,6 +83,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _pages.value = storage.loadPages()
         _memorizationTarget.value = storage.loadMemorizationTarget()
         viewModelScope.launch(Dispatchers.IO) {
+            // Before the surah names: that step parses every surah file and takes much longer.
+            _mushafIndex.value = repository.loadMushafIndex()
             val list = repository.getAvailableSurahNumbers().map { num ->
                 num to repository.getSurahName(num)
             }
@@ -129,6 +137,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
         val pages = _pages.value.toMutableList()
         pages.add(page)
+        _pages.value = pages
+        storage.savePages(pages)
+        _screen.value = Screen.Home
+    }
+
+    /** Adds whole mushaf pages, skipping any that are already in the review list. */
+    fun addMushafPages(mushafPages: List<MushafPage>) {
+        val existing = _pages.value.map { it.range }.toSet()
+        val added = mushafPages.filter { it.range !in existing }.map { it.toMemorizedPage() }
+        val pages = _pages.value + added
         _pages.value = pages
         storage.savePages(pages)
         _screen.value = Screen.Home

@@ -54,6 +54,7 @@ import com.example.quranreviewer.ui.components.TafseerSheet
 fun ReviewScreen(viewModel: MainViewModel, pageId: String) {
     val ayahs by viewModel.currentAyahs.collectAsState()
     val isLoading by viewModel.isLoadingAyahs.collectAsState()
+    val mushafIndex by viewModel.mushafIndex.collectAsState()
     val page = viewModel.currentPage(pageId)
 
     var selectedAyah by remember { mutableStateOf<AyahWithSurah?>(null) }
@@ -62,7 +63,11 @@ fun ReviewScreen(viewModel: MainViewModel, pageId: String) {
         topBar = {
             TopAppBar(
                 title = {
-                    Text(text = page?.label ?: "مراجعة", fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(
+                        text = page?.let { mushafIndex.titleOf(it) } ?: "مراجعة",
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
                 },
                 navigationIcon = {
                     IconButton(onClick = { viewModel.navigateTo(Screen.Home) }) {

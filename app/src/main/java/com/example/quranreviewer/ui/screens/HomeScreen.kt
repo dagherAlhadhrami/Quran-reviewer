@@ -51,6 +51,7 @@ import com.example.quranreviewer.ui.Screen
 fun HomeScreen(viewModel: MainViewModel) {
     val pages by viewModel.pages.collectAsState()
     val target by viewModel.memorizationTarget.collectAsState()
+    val mushafIndex by viewModel.mushafIndex.collectAsState()
     val duePages = pages.filter { it.isDueToday }
     val upcomingPages = pages.filter { !it.isDueToday }.sortedBy { it.nextReviewDate }
 
@@ -92,7 +93,7 @@ fun HomeScreen(viewModel: MainViewModel) {
             // --- Memorization target card ---
             item {
                 MemorizationCard(
-                    target = target,
+                    targetTitle = target?.let { mushafIndex.titleOf(it) },
                     onStudy = { viewModel.openMemorizeScreen() },
                     onSet = { viewModel.navigateTo(Screen.SetMemorizeTarget) },
                     onClear = { viewModel.clearMemorizationTarget() }
@@ -131,6 +132,7 @@ fun HomeScreen(viewModel: MainViewModel) {
                 items(duePages.size, key = { duePages[it].id }) { i ->
                     PageCard(
                         page = duePages[i],
+                        title = mushafIndex.titleOf(duePages[i]),
                         isDue = true,
                         onClick = { viewModel.startReview(duePages[i]) },
                         onDelete = { viewModel.deletePage(duePages[i].id) }
@@ -147,6 +149,7 @@ fun HomeScreen(viewModel: MainViewModel) {
                 items(upcomingPages.size, key = { upcomingPages[it].id }) { i ->
                     PageCard(
                         page = upcomingPages[i],
+                        title = mushafIndex.titleOf(upcomingPages[i]),
                         isDue = false,
                         onClick = { viewModel.startReview(upcomingPages[i]) },
                         onDelete = { viewModel.deletePage(upcomingPages[i].id) }
@@ -184,7 +187,7 @@ fun HomeScreen(viewModel: MainViewModel) {
 
 @Composable
 private fun MemorizationCard(
-    target: com.example.quranreviewer.data.MemorizationTarget?,
+    targetTitle: String?,
     onStudy: () -> Unit,
     onSet: () -> Unit,
     onClear: () -> Unit
@@ -208,9 +211,9 @@ private fun MemorizationCard(
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = TextAlign.End
             )
-            if (target != null) {
+            if (targetTitle != null) {
                 Text(
-                    text = target.label,
+                    text = targetTitle,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium,
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -299,6 +302,7 @@ private fun SectionHeader(title: String) {
 @Composable
 private fun PageCard(
     page: MemorizedPage,
+    title: String,
     isDue: Boolean,
     onClick: () -> Unit,
     onDelete: () -> Unit
@@ -333,7 +337,7 @@ private fun PageCard(
                 horizontalAlignment = Alignment.End
             ) {
                 Text(
-                    text = page.label,
+                    text = title,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.Medium,
                     textAlign = TextAlign.End

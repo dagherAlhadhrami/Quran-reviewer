@@ -68,9 +68,8 @@ object BackupManager {
      * next review date) are repaired to safe defaults instead, since a sane value exists and the
      * worst outcome is a page falling due immediately.
      *
-     * Note this deliberately does NOT call [QuranRepository.isValidRange]: 11 surah assets are
-     * currently missing from the bundle, and validating against them would discard legitimate
-     * saved pages on restore.
+     * Note this deliberately does NOT call [QuranRepository.isValidRange]: validating against the
+     * bundled surah assets would discard legitimate saved pages if one were missing or unreadable.
      */
     fun parseBackupJson(json: String): ImportResult {
         val root = try {

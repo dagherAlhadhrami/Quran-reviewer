@@ -45,6 +45,9 @@ fun QuranReviewerApp() {
             viewModel = viewModel,
             title = "إضافة صفحة محفوظة",
             saveLabel = "حفظ",
+            pageSaveLabel = "إضافة للمراجعة",
+            multiSelect = true,
+            onSavePages = { viewModel.addMushafPages(it) },
             onSave = { ss, sa, es, ea -> viewModel.addPage(ss, sa, es, ea) },
             onCancel = { viewModel.navigateTo(Screen.Home) }
         )
@@ -52,6 +55,15 @@ fun QuranReviewerApp() {
             viewModel = viewModel,
             title = "تحديد صفحة للحفظ",
             saveLabel = "ابدأ الحفظ",
+            pageSaveLabel = "ابدأ الحفظ",
+            multiSelect = false,
+            onSavePages = { pages ->
+                pages.firstOrNull()?.let {
+                    viewModel.setMemorizationTarget(
+                        it.startSurah, it.startAyah, it.endSurah, it.endAyah
+                    )
+                }
+            },
             onSave = { ss, sa, es, ea -> viewModel.setMemorizationTarget(ss, sa, es, ea) },
             onCancel = { viewModel.navigateTo(Screen.Home) }
         )

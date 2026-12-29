@@ -56,6 +56,7 @@ import com.example.quranreviewer.ui.components.TafseerSheet
 @Composable
 fun MemorizeScreen(viewModel: MainViewModel) {
     val target by viewModel.memorizationTarget.collectAsState()
+    val mushafIndex by viewModel.mushafIndex.collectAsState()
     val ayahs by viewModel.memorizeAyahs.collectAsState()
 
     var selectedAyah by remember { mutableStateOf<AyahWithSurah?>(null) }
@@ -66,7 +67,7 @@ fun MemorizeScreen(viewModel: MainViewModel) {
             TopAppBar(
                 title = {
                     Text(
-                        text = target?.label ?: "الحفظ",
+                        text = target?.let { mushafIndex.titleOf(it) } ?: "الحفظ",
                         fontWeight = FontWeight.Bold,
                         maxLines = 1
                     )

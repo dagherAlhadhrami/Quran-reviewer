@@ -236,9 +236,9 @@ class BackupManagerTest {
     }
 
     @Test
-    fun `page referencing a surah with no bundled asset still restores`() {
-        // 11 surah JSON assets are missing from the bundle. Import must not validate against
-        // them, or a restore would silently discard legitimate saved pages.
+    fun `restore does not depend on the bundled surah assets`() {
+        // Import must not validate against the surah assets, or a restore could silently discard
+        // legitimate saved pages when one is missing.
         val restored = success(
             BackupManager.buildBackupJson(
                 listOf(page(startSurah = 87, startAyah = 1, endSurah = 87, endAyah = 19)),
