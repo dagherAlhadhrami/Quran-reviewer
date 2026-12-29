@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   Used on API 30. API 31+ uses data_extraction_rules.xml instead.
+
+   All user progress lives in the "quran_reviewer_prefs" SharedPreferences file. The manual
+   export in BackupScreen is the primary safety net; this automatic backup is the backstop.
+   The bundled surah/tafsir assets are static and are never part of a backup.
+-->
+<full-backup-content>
+    <include domain="sharedpref" path="." />
+</full-backup-content>
