@@ -51,30 +51,30 @@ class BackupManagerTest {
         val original = listOf(page(id = "a"), page(id = "b", startSurah = 18, endSurah = 18))
         val target = MemorizationTarget(36, 1, 36, 10, "يس", "يس")
 
-        val restored = success(BackupManager.buildBackupJson(original, target))
+        val restored = success(BackupManager.buildBackupJson(original, listOf(target)))
 
         assertEquals(2, restored.count)
         assertEquals(original, restored.pages)
-        assertEquals(target, restored.target)
+        assertEquals(target, restored.plan.firstOrNull())
     }
 
     @Test
-    fun `round trip with null target`() {
-        val restored = success(BackupManager.buildBackupJson(listOf(page()), null))
-        assertNull(restored.target)
+    fun `round trip with empty plan`() {
+        val restored = success(BackupManager.buildBackupJson(listOf(page()), emptyList()))
+        assertNull(restored.plan.firstOrNull())
         assertEquals(1, restored.count)
     }
 
     @Test
     fun `empty backup is valid`() {
-        val restored = success(BackupManager.buildBackupJson(emptyList(), null))
+        val restored = success(BackupManager.buildBackupJson(emptyList(), emptyList()))
         assertEquals(0, restored.count)
-        assertNull(restored.target)
+        assertNull(restored.plan.firstOrNull())
     }
 
     @Test
     fun `exported json is pretty printed and carries the current schema version`() {
-        val json = BackupManager.buildBackupJson(listOf(page()), null)
+        val json = BackupManager.buildBackupJson(listOf(page()), emptyList())
         assertTrue(json.contains("\n"))
         assertTrue(json.contains("\"schemaVersion\": $CURRENT_SCHEMA_VERSION"))
     }
@@ -113,7 +113,7 @@ class BackupManagerTest {
 
     @Test
     fun `surah number above 114 is rejected`() {
-        error(BackupManager.buildBackupJson(listOf(page(startSurah = 200, endSurah = 200)), null))
+        error(BackupManager.buildBackupJson(listOf(page(startSurah = 200, endSurah = 200)), emptyList()))
     }
 
     @Test
@@ -124,30 +124,30 @@ class BackupManagerTest {
 
     @Test
     fun `inverted surah range is rejected`() {
-        error(BackupManager.buildBackupJson(listOf(page(startSurah = 10, endSurah = 2)), null))
+        error(BackupManager.buildBackupJson(listOf(page(startSurah = 10, endSurah = 2)), emptyList()))
     }
 
     @Test
     fun `inverted ayah range within one surah is rejected`() {
-        error(BackupManager.buildBackupJson(listOf(page(startAyah = 9, endAyah = 3)), null))
+        error(BackupManager.buildBackupJson(listOf(page(startAyah = 9, endAyah = 3)), emptyList()))
     }
 
     @Test
     fun `ayah number below one is rejected`() {
-        error(BackupManager.buildBackupJson(listOf(page(startAyah = 0)), null))
+        error(BackupManager.buildBackupJson(listOf(page(startAyah = 0)), emptyList()))
     }
 
     // --- Repairs ---
 
     @Test
     fun `ease factor above the ceiling is clamped not rejected`() {
-        val restored = success(BackupManager.buildBackupJson(listOf(page(easeFactor = 9.0f)), null))
+        val restored = success(BackupManager.buildBackupJson(listOf(page(easeFactor = 9.0f)), emptyList()))
         assertEquals(2.5f, restored.pages.single().easeFactor, 0.0001f)
     }
 
     @Test
     fun `ease factor below the floor is clamped`() {
-        val restored = success(BackupManager.buildBackupJson(listOf(page(easeFactor = 0.4f)), null))
+        val restored = success(BackupManager.buildBackupJson(listOf(page(easeFactor = 0.4f)), emptyList()))
         assertEquals(1.3f, restored.pages.single().easeFactor, 0.0001f)
     }
 
@@ -164,7 +164,7 @@ class BackupManagerTest {
 
     @Test
     fun `non positive interval is repaired to one day`() {
-        val restored = success(BackupManager.buildBackupJson(listOf(page(intervalDays = 0)), null))
+        val restored = success(BackupManager.buildBackupJson(listOf(page(intervalDays = 0)), emptyList()))
         assertEquals(1, restored.pages.single().intervalDays)
     }
 
@@ -172,7 +172,7 @@ class BackupManagerTest {
     fun `missing next review date makes the page due now rather than failing the import`() {
         val before = System.currentTimeMillis()
         val restored = success(
-            BackupManager.buildBackupJson(listOf(page(nextReviewDate = 0L)), null)
+            BackupManager.buildBackupJson(listOf(page(nextReviewDate = 0L)), emptyList())
         )
         val actual = restored.pages.single().nextReviewDate
         assertTrue("expected a repaired timestamp, got $actual", actual >= before)
@@ -180,14 +180,14 @@ class BackupManagerTest {
 
     @Test
     fun `blank id gets a fresh uuid`() {
-        val restored = success(BackupManager.buildBackupJson(listOf(page(id = "")), null))
+        val restored = success(BackupManager.buildBackupJson(listOf(page(id = "")), emptyList()))
         assertTrue(restored.pages.single().id.isNotBlank())
     }
 
     @Test
     fun `duplicate ids are collapsed`() {
         val dupes = listOf(page(id = "same"), page(id = "same", startSurah = 5, endSurah = 5))
-        val restored = success(BackupManager.buildBackupJson(dupes, null))
+        val restored = success(BackupManager.buildBackupJson(dupes, emptyList()))
         assertEquals(1, restored.count)
     }
 
@@ -198,7 +198,7 @@ class BackupManagerTest {
              "memorizeTarget": {"startSurah": 0, "startAyah": 1, "endSurah": 0, "endAyah": 1}}
         """.trimIndent()
         val restored = success(json)
-        assertNull(restored.target)
+        assertNull(restored.plan.firstOrNull())
     }
 
     // --- Filename ---
@@ -230,7 +230,7 @@ class BackupManagerTest {
             {"schemaVersion": 1, "pages": [],
              "memorizeTarget": {"startSurah": 36, "startAyah": 1, "endSurah": 36, "endAyah": 10}}
         """.trimIndent()
-        val target = success(json).target
+        val target = success(json).plan.singleOrNull()
         assertNotNull(target)
         assertNotNull(target!!.label)
     }
@@ -242,9 +242,34 @@ class BackupManagerTest {
         val restored = success(
             BackupManager.buildBackupJson(
                 listOf(page(startSurah = 87, startAyah = 1, endSurah = 87, endAyah = 19)),
-                null
+                emptyList()
             )
         )
         assertEquals(87, restored.pages.single().startSurah)
+    }
+
+    // --- Memorization plan ---
+
+    private fun target(surah: Int) =
+        MemorizationTarget(surah, 1, surah, 3, startSurahName = "س", endSurahName = "س")
+
+    @Test
+    fun `plan with several pages round trips in order`() {
+        val plan = listOf(target(108), target(103), target(110))
+        assertEquals(plan, success(BackupManager.buildBackupJson(emptyList(), plan)).plan)
+    }
+
+    @Test
+    fun `older app versions still find the first page of the plan`() {
+        val json = BackupManager.buildBackupJson(emptyList(), listOf(target(108), target(103)))
+        val old = com.google.gson.JsonParser.parseString(json).asJsonObject
+        assertEquals(108, old.getAsJsonObject("memorizeTarget").get("startSurah").asInt)
+    }
+
+    @Test
+    fun `invalid and repeated plan entries are dropped`() {
+        val plan = listOf(target(108), target(200), target(108), target(103))
+        val restored = success(BackupManager.buildBackupJson(emptyList(), plan)).plan
+        assertEquals(listOf(108, 103), restored.map { it.startSurah })
     }
 }

@@ -52,7 +52,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import com.example.quranreviewer.data.MushafPage
-import com.example.quranreviewer.data.range
 import com.example.quranreviewer.ui.MainViewModel
 import com.example.quranreviewer.ui.components.MushafPagePicker
 
@@ -63,17 +62,13 @@ fun AddPageScreen(
     title: String,
     saveLabel: String,
     pageSaveLabel: String,
-    multiSelect: Boolean,
+    unavailablePages: Map<Int, String>,
     onSavePages: (List<MushafPage>) -> Unit,
     onSave: (startSurah: Int, startAyah: Int, endSurah: Int, endAyah: Int) -> Unit,
     onCancel: () -> Unit
 ) {
     val allSurahs by viewModel.availableSurahs.collectAsState()
     val mushafIndex by viewModel.mushafIndex.collectAsState()
-    val memorizedPages by viewModel.pages.collectAsState()
-    val addedPages = remember(mushafIndex, memorizedPages) {
-        memorizedPages.mapNotNull { mushafIndex.pageNumberOf(it.range) }.toSet()
-    }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
 
     var startSurah by remember { mutableStateOf<Pair<Int, String>?>(null) }
@@ -157,8 +152,7 @@ fun AddPageScreen(
             if (selectedTab == 0) {
                 MushafPagePicker(
                     index = mushafIndex,
-                    addedPages = addedPages,
-                    multiSelect = multiSelect,
+                    unavailable = unavailablePages,
                     confirmLabel = pageSaveLabel,
                     onConfirm = onSavePages,
                     modifier = Modifier.fillMaxSize()

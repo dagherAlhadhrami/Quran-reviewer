@@ -51,7 +51,7 @@ import com.example.quranreviewer.ui.Screen
 @Composable
 fun BackupScreen(viewModel: MainViewModel) {
     val pages by viewModel.pages.collectAsState()
-    val target by viewModel.memorizationTarget.collectAsState()
+    val plan by viewModel.plan.collectAsState()
     val state by viewModel.backupState.collectAsState()
     val pending by viewModel.pendingImport.collectAsState()
 
@@ -111,7 +111,7 @@ fun BackupScreen(viewModel: MainViewModel) {
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                     RtlText(
-                        text = "صفحة الحفظ الحالية: ${target?.label ?: "لا توجد"}",
+                        text = "صفحات خطة الحفظ: ${plan.size}",
                         color = MaterialTheme.colorScheme.onPrimaryContainer
                     )
                 }

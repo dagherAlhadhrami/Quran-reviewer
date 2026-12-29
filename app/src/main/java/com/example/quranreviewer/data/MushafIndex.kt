@@ -37,6 +37,15 @@ data class MushafPage(
         startSurahName = surahs.first(),
         endSurahName = surahs.last()
     )
+
+    fun toMemorizationTarget(): MemorizationTarget = MemorizationTarget(
+        startSurah = startSurah,
+        startAyah = startAyah,
+        endSurah = endSurah,
+        endAyah = endAyah,
+        startSurahName = surahs.first(),
+        endSurahName = surahs.last()
+    )
 }
 
 /**

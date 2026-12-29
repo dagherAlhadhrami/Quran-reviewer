@@ -8,7 +8,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.quranreviewer.data.range
 import com.example.quranreviewer.ui.MainViewModel
 import com.example.quranreviewer.ui.Screen
 import com.example.quranreviewer.ui.screens.AddPageScreen
@@ -40,32 +42,36 @@ fun QuranReviewerApp() {
         BackHandler { viewModel.navigateTo(Screen.Home) }
     }
 
+    val mushafIndex by viewModel.mushafIndex.collectAsState()
+    val pages by viewModel.pages.collectAsState()
+    val plan by viewModel.plan.collectAsState()
+    val reviewPages = remember(mushafIndex, pages) {
+        pages.mapNotNull { mushafIndex.pageNumberOf(it.range) }.associateWith { "مضافة للمراجعة" }
+    }
+    val planPages = remember(mushafIndex, plan) {
+        plan.mapNotNull { mushafIndex.pageNumberOf(it.range) }.associateWith { "في خطة الحفظ" }
+    }
+
     when (val s = screen) {
         is Screen.Home -> HomeScreen(viewModel)
         is Screen.AddPage -> AddPageScreen(
             viewModel = viewModel,
-            title = "إضافة صفحة محفوظة",
+            title = "إضافة صفحات محفوظة",
             saveLabel = "حفظ",
             pageSaveLabel = "إضافة للمراجعة",
-            multiSelect = true,
+            unavailablePages = reviewPages,
             onSavePages = { viewModel.addMushafPages(it) },
             onSave = { ss, sa, es, ea -> viewModel.addPage(ss, sa, es, ea) },
             onCancel = { viewModel.navigateTo(Screen.Home) }
         )
-        is Screen.SetMemorizeTarget -> AddPageScreen(
+        is Screen.AddToPlan -> AddPageScreen(
             viewModel = viewModel,
-            title = "تحديد صفحة للحفظ",
-            saveLabel = "ابدأ الحفظ",
-            pageSaveLabel = "ابدأ الحفظ",
-            multiSelect = false,
-            onSavePages = { pages ->
-                pages.firstOrNull()?.let {
-                    viewModel.setMemorizationTarget(
-                        it.startSurah, it.startAyah, it.endSurah, it.endAyah
-                    )
-                }
-            },
-            onSave = { ss, sa, es, ea -> viewModel.setMemorizationTarget(ss, sa, es, ea) },
+            title = "إضافة إلى خطة الحفظ",
+            saveLabel = "إضافة للخطة",
+            pageSaveLabel = "إضافة للخطة",
+            unavailablePages = planPages + reviewPages,
+            onSavePages = { viewModel.addMushafPagesToPlan(it) },
+            onSave = { ss, sa, es, ea -> viewModel.addRangeToPlan(ss, sa, es, ea) },
             onCancel = { viewModel.navigateTo(Screen.Home) }
         )
         is Screen.Memorize -> MemorizeScreen(viewModel)

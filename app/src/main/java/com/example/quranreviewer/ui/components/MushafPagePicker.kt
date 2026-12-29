@@ -22,7 +22,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -43,14 +42,12 @@ import com.example.quranreviewer.data.MushafPage
 /**
  * Lists every mushaf page, grouped by juz, with search by page number or surah name.
  *
- * @param addedPages page numbers already in the review list; shown but not selectable.
- * @param multiSelect false when only one page makes sense (the memorization target).
+ * @param unavailable pages that cannot be selected, with the reason shown next to each.
  */
 @Composable
 fun MushafPagePicker(
     index: MushafIndex,
-    addedPages: Set<Int>,
-    multiSelect: Boolean,
+    unavailable: Map<Int, String>,
     confirmLabel: String,
     onConfirm: (List<MushafPage>) -> Unit,
     modifier: Modifier = Modifier
@@ -63,11 +60,7 @@ fun MushafPagePicker(
     LaunchedEffect(query) { listState.scrollToItem(0) }
 
     fun toggle(number: Int) {
-        selected = when {
-            number in selected -> selected - number
-            multiSelect -> selected + number
-            else -> setOf(number)
-        }
+        selected = if (number in selected) selected - number else selected + number
     }
 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -119,9 +112,8 @@ fun MushafPagePicker(
                         items(juzPages, key = { it.number }) { page ->
                             PageRow(
                                 page = page,
-                                isAdded = page.number in addedPages,
+                                unavailableReason = unavailable[page.number],
                                 isSelected = page.number in selected,
-                                multiSelect = multiSelect,
                                 onClick = { toggle(page.number) }
                             )
                         }
@@ -130,9 +122,8 @@ fun MushafPagePicker(
                     items(results, key = { it.number }) { page ->
                         PageRow(
                             page = page,
-                            isAdded = page.number in addedPages,
+                            unavailableReason = unavailable[page.number],
                             isSelected = page.number in selected,
-                            multiSelect = multiSelect,
                             onClick = { toggle(page.number) }
                         )
                     }
@@ -145,7 +136,7 @@ fun MushafPagePicker(
                 modifier = Modifier.fillMaxWidth().padding(16.dp).height(52.dp)
             ) {
                 Text(
-                    text = if (multiSelect && selected.isNotEmpty()) {
+                    text = if (selected.isNotEmpty()) {
                         "$confirmLabel (${selected.size})"
                     } else {
                         confirmLabel
@@ -160,13 +151,12 @@ fun MushafPagePicker(
 @Composable
 private fun PageRow(
     page: MushafPage,
-    isAdded: Boolean,
+    unavailableReason: String?,
     isSelected: Boolean,
-    multiSelect: Boolean,
     onClick: () -> Unit
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(enabled = !isAdded, onClick = onClick),
+        modifier = Modifier.fillMaxWidth().clickable(enabled = unavailableReason == null, onClick = onClick),
         colors = CardDefaults.cardColors(
             containerColor = if (isSelected) MaterialTheme.colorScheme.secondaryContainer
             else MaterialTheme.colorScheme.surfaceVariant
@@ -191,15 +181,15 @@ private fun PageRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            // The whole card is the click target, so the controls only display state.
-            when {
-                isAdded -> Text(
-                    text = "مضافة للمراجعة",
+            // The whole card is the click target, so the checkbox only displays state.
+            if (unavailableReason != null) {
+                Text(
+                    text = unavailableReason,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary
                 )
-                multiSelect -> Checkbox(checked = isSelected, onCheckedChange = null)
-                else -> RadioButton(selected = isSelected, onClick = null)
+            } else {
+                Checkbox(checked = isSelected, onCheckedChange = null)
             }
         }
     }

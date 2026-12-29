@@ -44,6 +44,15 @@ data class MemorizationTarget(
         }
 }
 
+fun MemorizationTarget.toMemorizedPage(): MemorizedPage = MemorizedPage(
+    startSurah = startSurah,
+    startAyah = startAyah,
+    endSurah = endSurah,
+    endAyah = endAyah,
+    startSurahName = startSurahName,
+    endSurahName = endSurahName
+)
+
 data class MemorizedPage(
     val id: String = UUID.randomUUID().toString(),
     val startSurah: Int,

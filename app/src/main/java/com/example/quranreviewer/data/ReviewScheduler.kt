@@ -39,7 +39,7 @@ object ReviewScheduler {
     }
 
     /**
-     * A page reviewed before it is due (common when reviewing a whole surah) only earns credit for
+     * A page reviewed before it is due only earns credit for
      * the days that really passed, and is never moved to an earlier date than it already had.
      */
     private fun applyEarlyRating(page: MemorizedPage, rating: Rating, now: Long): MemorizedPage {

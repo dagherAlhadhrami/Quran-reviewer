@@ -35,18 +35,18 @@ import com.example.quranreviewer.data.groupBySurah
 import com.example.quranreviewer.ui.MainViewModel
 import com.example.quranreviewer.ui.Screen
 
-/** Lists the surahs that have saved pages; tapping one reviews all its pages in order. */
+/** Lists the surahs that have due pages; tapping one reviews its due pages in order. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SurahListScreen(viewModel: MainViewModel) {
     val pages by viewModel.pages.collectAsState()
     val mushafIndex by viewModel.mushafIndex.collectAsState()
-    val groups = remember(pages) { pages.groupBySurah() }
+    val groups = remember(pages) { pages.filter { it.isDueToday }.groupBySurah() }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("مراجعة سورة كاملة", fontWeight = FontWeight.Bold) },
+                title = { Text("مراجعة حسب السورة", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = { viewModel.navigateTo(Screen.Home) }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "رجوع")
@@ -67,7 +67,7 @@ fun SurahListScreen(viewModel: MainViewModel) {
             ) {
                 item {
                     Text(
-                        text = "اختر سورة لمراجعة كل صفحاتها المحفوظة بالترتيب، المستحقة وغير المستحقة",
+                        text = "اختر سورة لمراجعة صفحاتها المستحقة بالترتيب",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -78,11 +78,7 @@ fun SurahListScreen(viewModel: MainViewModel) {
                             .fillMaxWidth()
                             .clickable { viewModel.startSurahReview(group) },
                         colors = CardDefaults.cardColors(
-                            containerColor = if (group.dueCount > 0) {
-                                MaterialTheme.colorScheme.secondaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.surfaceVariant
-                            }
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer
                         )
                     ) {
                         Column(
@@ -95,7 +91,7 @@ fun SurahListScreen(viewModel: MainViewModel) {
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "الصفحات: ${group.pages.size} • المستحقة: ${group.dueCount}",
+                                text = "الصفحات المستحقة: ${group.pages.size}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

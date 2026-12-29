@@ -40,7 +40,7 @@ class BackwardCompatibilityTest {
         assertTrue(result is ImportResult.Success)
         result as ImportResult.Success
         assertEquals(expected, result.pages)
-        assertEquals(56, result.target?.endAyah)
+        assertEquals(56, result.plan.single().endAyah)
     }
 
     @Test

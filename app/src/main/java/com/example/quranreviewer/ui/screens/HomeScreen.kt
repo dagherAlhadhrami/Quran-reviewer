@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
@@ -48,6 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.quranreviewer.data.MemorizationTarget
 import com.example.quranreviewer.data.MemorizedPage
 import com.example.quranreviewer.ui.MainViewModel
 import com.example.quranreviewer.ui.Screen
@@ -56,7 +58,7 @@ import com.example.quranreviewer.ui.Screen
 @Composable
 fun HomeScreen(viewModel: MainViewModel) {
     val pages by viewModel.pages.collectAsState()
-    val target by viewModel.memorizationTarget.collectAsState()
+    val plan by viewModel.plan.collectAsState()
     val mushafIndex by viewModel.mushafIndex.collectAsState()
     var pageToDelete by remember { mutableStateOf<MemorizedPage?>(null) }
     val duePages = pages.filter { it.isDueToday }
@@ -97,13 +99,14 @@ fun HomeScreen(viewModel: MainViewModel) {
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // --- Memorization target card ---
+            // --- Memorization plan ---
             item {
                 MemorizationCard(
-                    targetTitle = target?.let { mushafIndex.titleOf(it) },
-                    onStudy = { viewModel.openMemorizeScreen() },
-                    onSet = { viewModel.navigateTo(Screen.SetMemorizeTarget) },
-                    onClear = { viewModel.clearMemorizationTarget() }
+                    plan = plan,
+                    titleOf = { mushafIndex.titleOf(it) },
+                    onStudy = { viewModel.openMemorizeScreen(it) },
+                    onAdd = { viewModel.navigateTo(Screen.AddToPlan) },
+                    onRemove = { viewModel.removeFromPlan(it) }
                 )
             }
 
@@ -133,13 +136,13 @@ fun HomeScreen(viewModel: MainViewModel) {
                 }
             }
 
-            // --- Whole-surah review ---
-            if (pages.isNotEmpty()) {
+            // --- Review due pages one surah at a time ---
+            if (duePages.isNotEmpty()) {
                 item {
                     OutlinedButton(
                         onClick = { viewModel.navigateTo(Screen.SurahList) },
                         modifier = Modifier.fillMaxWidth().height(48.dp)
-                    ) { Text("مراجعة سورة كاملة", fontWeight = FontWeight.Bold) }
+                    ) { Text("مراجعة حسب السورة", fontWeight = FontWeight.Bold) }
                 }
             }
 
@@ -237,13 +240,19 @@ fun HomeScreen(viewModel: MainViewModel) {
     }
 }
 
+private const val PLAN_PREVIEW_SIZE = 3
+
 @Composable
 private fun MemorizationCard(
-    targetTitle: String?,
-    onStudy: () -> Unit,
-    onSet: () -> Unit,
-    onClear: () -> Unit
+    plan: List<MemorizationTarget>,
+    titleOf: (MemorizationTarget) -> String,
+    onStudy: (MemorizationTarget) -> Unit,
+    onAdd: () -> Unit,
+    onRemove: (MemorizationTarget) -> Unit
 ) {
+    var showAll by remember { mutableStateOf(false) }
+    val visible = if (showAll) plan else plan.take(PLAN_PREVIEW_SIZE)
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -256,55 +265,58 @@ private fun MemorizationCard(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text = "صفحة الحفظ الحالية",
+                text = if (plan.isEmpty()) "خطة الحفظ" else "خطة الحفظ (${plan.size})",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = TextAlign.End
             )
-            if (targetTitle != null) {
+            if (plan.isEmpty()) {
                 Text(
-                    text = targetTitle,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.End
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = onClear,
-                        modifier = Modifier.weight(1f)
-                    ) { Text("تغيير") }
-                    Button(
-                        onClick = onStudy,
-                        modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF1565C0)
-                        )
-                    ) {
-                        Text("ادرس الآن", fontWeight = FontWeight.Bold)
-                    }
-                }
-            } else {
-                Text(
-                    text = "لم تحدد صفحة للحفظ بعد",
+                    text = "لم تحدد صفحات للحفظ بعد",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.7f),
                     modifier = Modifier.fillMaxWidth(),
                     textAlign = TextAlign.End
                 )
-                Button(
-                    onClick = onSet,
+            }
+            visible.forEach { target ->
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF1565C0)
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = { onRemove(target) }, modifier = Modifier.size(36.dp)) {
+                        Icon(
+                            Icons.Default.Clear,
+                            contentDescription = "إزالة من الخطة",
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Button(
+                        onClick = { onStudy(target) },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1565C0))
+                    ) { Text("ادرس", fontWeight = FontWeight.Bold) }
+                    Text(
+                        text = titleOf(target),
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier.weight(1f).padding(start = 8.dp),
+                        textAlign = TextAlign.End
                     )
-                ) { Text("تحديد صفحة للحفظ", fontWeight = FontWeight.Bold) }
+                }
+            }
+            if (plan.size > PLAN_PREVIEW_SIZE) {
+                TextButton(onClick = { showAll = !showAll }) {
+                    Text(
+                        if (showAll) "عرض أقل"
+                        else "عرض الباقي (${plan.size - PLAN_PREVIEW_SIZE})"
+                    )
+                }
+            }
+            OutlinedButton(onClick = onAdd, modifier = Modifier.fillMaxWidth()) {
+                Text("إضافة صفحات للحفظ", fontWeight = FontWeight.Bold)
             }
         }
     }

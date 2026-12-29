@@ -55,7 +55,7 @@ import com.example.quranreviewer.ui.components.TafseerSheet
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MemorizeScreen(viewModel: MainViewModel) {
-    val target by viewModel.memorizationTarget.collectAsState()
+    val target by viewModel.openTarget.collectAsState()
     val mushafIndex by viewModel.mushafIndex.collectAsState()
     val ayahs by viewModel.memorizeAyahs.collectAsState()
 

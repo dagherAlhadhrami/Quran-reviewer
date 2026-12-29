@@ -11,7 +11,7 @@ import java.util.UUID
  * Manual backup of user progress.
  *
  * Only the two SharedPreferences keys written by [SectionStorage] are backed up: the memorized
- * pages with their spaced-repetition state, and the current memorization target. The bundled
+ * pages with their spaced-repetition state, and the memorization plan. The bundled
  * surah/tafsir assets are static and deliberately never included.
  */
 const val CURRENT_SCHEMA_VERSION = 1
@@ -21,13 +21,15 @@ data class BackupFile(
     @SerializedName("appVersionCode") val appVersionCode: Int = 1,
     @SerializedName("exportedAt") val exportedAt: Long = 0L,
     @SerializedName("pages") val pages: List<MemorizedPage>? = null,
-    @SerializedName("memorizeTarget") val memorizeTarget: MemorizationTarget? = null
+    /** First page of the plan. Version 1.0 wrote and reads only this one. */
+    @SerializedName("memorizeTarget") val memorizeTarget: MemorizationTarget? = null,
+    @SerializedName("memorizePlan") val memorizePlan: List<MemorizationTarget>? = null
 )
 
 sealed class ImportResult {
     data class Success(
         val pages: List<MemorizedPage>,
-        val target: MemorizationTarget?
+        val plan: List<MemorizationTarget>
     ) : ImportResult() {
         val count: Int get() = pages.size
     }
@@ -43,7 +45,7 @@ object BackupManager {
 
     fun buildBackupJson(
         pages: List<MemorizedPage>,
-        target: MemorizationTarget?,
+        plan: List<MemorizationTarget>,
         appVersionCode: Int = 1,
         exportedAt: Long = System.currentTimeMillis()
     ): String = gson.toJson(
@@ -52,7 +54,8 @@ object BackupManager {
             appVersionCode = appVersionCode,
             exportedAt = exportedAt,
             pages = pages,
-            memorizeTarget = target
+            memorizeTarget = plan.firstOrNull(),
+            memorizePlan = plan
         )
     )
 
@@ -163,26 +166,28 @@ object BackupManager {
             )
         }
 
-        // MemorizationTarget.label has the same non-null-name hazard.
-        val rawTarget = parsed.memorizeTarget
-        val target = if (rawTarget == null) {
-            null
-        } else if (
-            rawTarget.startSurah !in 1..114 || rawTarget.endSurah !in 1..114 ||
-            rawTarget.startSurah > rawTarget.endSurah ||
-            rawTarget.startAyah < 1 || rawTarget.endAyah < 1 ||
-            (rawTarget.startSurah == rawTarget.endSurah && rawTarget.startAyah > rawTarget.endAyah)
-        ) {
-            null
-        } else {
-            val targetStartName: String? = rawTarget.startSurahName
-            val targetEndName: String? = rawTarget.endSurahName
-            rawTarget.copy(
-                startSurahName = targetStartName ?: "",
-                endSurahName = targetEndName ?: ""
-            ).withFixedRange()
-        }
+        val rawPlan: List<MemorizationTarget?> =
+            parsed.memorizePlan ?: listOf(parsed.memorizeTarget)
+        val plan = rawPlan.mapNotNull { repairTarget(it) }.distinctBy { it.range }
 
-        return ImportResult.Success(pages = repaired, target = target)
+        return ImportResult.Success(pages = repaired, plan = plan)
+    }
+
+    /** Returns null for an unusable target: losing one is minor, unlike rejecting the backup. */
+    private fun repairTarget(raw: MemorizationTarget?): MemorizationTarget? {
+        if (raw == null ||
+            raw.startSurah !in 1..114 || raw.endSurah !in 1..114 ||
+            raw.startSurah > raw.endSurah ||
+            raw.startAyah < 1 || raw.endAyah < 1 ||
+            (raw.startSurah == raw.endSurah && raw.startAyah > raw.endAyah)
+        ) return null
+
+        // MemorizationTarget.label has the same non-null-name hazard.
+        val startName: String? = raw.startSurahName
+        val endName: String? = raw.endSurahName
+        return raw.copy(
+            startSurahName = startName ?: "",
+            endSurahName = endName ?: ""
+        ).withFixedRange()
     }
 }
