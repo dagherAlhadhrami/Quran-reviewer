@@ -61,8 +61,15 @@ fun HomeScreen(viewModel: MainViewModel) {
     val plan by viewModel.plan.collectAsState()
     val mushafIndex by viewModel.mushafIndex.collectAsState()
     var pageToDelete by remember { mutableStateOf<MemorizedPage?>(null) }
+    var showAllDue by remember { mutableStateOf(false) }
+    var showAllUpcoming by remember { mutableStateOf(false) }
+    // Same order as the normal review, so the preview shows what comes up first.
     val duePages = pages.filter { it.isDueToday }
+        .sortedWith(compareBy({ it.nextReviewDate }, { it.startSurah }, { it.startAyah }))
     val upcomingPages = pages.filter { !it.isDueToday }.sortedBy { it.nextReviewDate }
+    val visibleDue = if (showAllDue) duePages else duePages.take(PAGES_PREVIEW_SIZE)
+    val visibleUpcoming =
+        if (showAllUpcoming) upcomingPages else upcomingPages.take(PAGES_PREVIEW_SIZE)
 
     Scaffold(
         topBar = {
@@ -149,14 +156,23 @@ fun HomeScreen(viewModel: MainViewModel) {
             // --- Due pages ---
             if (duePages.isNotEmpty()) {
                 item { SectionHeader("مستحقة اليوم") }
-                items(duePages.size, key = { duePages[it].id }) { i ->
+                items(visibleDue.size, key = { visibleDue[it].id }) { i ->
                     PageCard(
-                        page = duePages[i],
-                        title = mushafIndex.titleOf(duePages[i]),
+                        page = visibleDue[i],
+                        title = mushafIndex.titleOf(visibleDue[i]),
                         isDue = true,
-                        onClick = { viewModel.startReview(duePages[i]) },
-                        onDelete = { pageToDelete = duePages[i] }
+                        onClick = { viewModel.startReview(visibleDue[i]) },
+                        onDelete = { pageToDelete = visibleDue[i] }
                     )
+                }
+                if (duePages.size > PAGES_PREVIEW_SIZE) {
+                    item {
+                        ShowAllButton(
+                            expanded = showAllDue,
+                            total = duePages.size,
+                            onClick = { showAllDue = !showAllDue }
+                        )
+                    }
                 }
             }
 
@@ -166,14 +182,23 @@ fun HomeScreen(viewModel: MainViewModel) {
                     Spacer(Modifier.height(4.dp))
                     SectionHeader("قادمة")
                 }
-                items(upcomingPages.size, key = { upcomingPages[it].id }) { i ->
+                items(visibleUpcoming.size, key = { visibleUpcoming[it].id }) { i ->
                     PageCard(
-                        page = upcomingPages[i],
-                        title = mushafIndex.titleOf(upcomingPages[i]),
+                        page = visibleUpcoming[i],
+                        title = mushafIndex.titleOf(visibleUpcoming[i]),
                         isDue = false,
-                        onClick = { viewModel.startReview(upcomingPages[i]) },
-                        onDelete = { pageToDelete = upcomingPages[i] }
+                        onClick = { viewModel.startReview(visibleUpcoming[i]) },
+                        onDelete = { pageToDelete = visibleUpcoming[i] }
                     )
+                }
+                if (upcomingPages.size > PAGES_PREVIEW_SIZE) {
+                    item {
+                        ShowAllButton(
+                            expanded = showAllUpcoming,
+                            total = upcomingPages.size,
+                            onClick = { showAllUpcoming = !showAllUpcoming }
+                        )
+                    }
                 }
             }
 
@@ -241,6 +266,14 @@ fun HomeScreen(viewModel: MainViewModel) {
 }
 
 private const val PLAN_PREVIEW_SIZE = 3
+private const val PAGES_PREVIEW_SIZE = 5
+
+@Composable
+private fun ShowAllButton(expanded: Boolean, total: Int, onClick: () -> Unit) {
+    TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Text(if (expanded) "عرض أقل" else "عرض الكل ($total)")
+    }
+}
 
 @Composable
 private fun MemorizationCard(
