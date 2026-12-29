@@ -17,7 +17,8 @@ class SectionStorage(context: Context) {
         val json = prefs.getString("pages", null) ?: return emptyList()
         return try {
             val type = object : TypeToken<List<MemorizedPage>>() {}.type
-            gson.fromJson(json, type) ?: emptyList()
+            val pages: List<MemorizedPage> = gson.fromJson(json, type) ?: emptyList()
+            pages.map { it.withFixedRange() }
         } catch (e: Exception) {
             emptyList()
         }
@@ -34,7 +35,7 @@ class SectionStorage(context: Context) {
     fun loadMemorizationTarget(): MemorizationTarget? {
         val json = prefs.getString("memorize_target", null) ?: return null
         return try {
-            gson.fromJson(json, MemorizationTarget::class.java)
+            gson.fromJson(json, MemorizationTarget::class.java)?.withFixedRange()
         } catch (e: Exception) {
             null
         }

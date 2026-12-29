@@ -159,7 +159,7 @@ object BackupManager {
                     },
                     nextReviewDate = if (page.nextReviewDate <= 0L) now else page.nextReviewDate,
                     reviewCount = if (page.reviewCount < 0) 0 else page.reviewCount
-                )
+                ).withFixedRange()
             )
         }
 
@@ -180,7 +180,7 @@ object BackupManager {
             rawTarget.copy(
                 startSurahName = targetStartName ?: "",
                 endSurahName = targetEndName ?: ""
-            )
+            ).withFixedRange()
         }
 
         return ImportResult.Success(pages = repaired, target = target)
